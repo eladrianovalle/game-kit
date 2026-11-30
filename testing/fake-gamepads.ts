@@ -8,7 +8,6 @@ import type { GamepadEnvironment, PadState } from '../kit/gamepad';
 
 /** A pad with the standard mapping has 17 buttons and 4 axes. */
 const BUTTON_COUNT = 17;
-const AXIS_COUNT = 4;
 
 /** Where each button sits in the `buttons` list of a pad with the standard mapping. */
 const BUTTON_INDEX: Readonly<Partial<Record<PadInput, number>>> = {
@@ -40,9 +39,8 @@ const STICK_POSITION: Readonly<Partial<Record<PadInput, readonly [number, number
 
 interface FakePad {
   mapping: string;
-  buttonsDown: Set<number>;
-  stickX: number;
-  stickY: number;
+  buttons: PadState['buttons'][number][];
+  axes: [number, number, number, number];
 }
 
 export function createFakeGamepads() {
@@ -51,15 +49,11 @@ export function createFakeGamepads() {
   let forbidden = false;
 
   const snapshotOf = (pad: FakePad): PadState => {
-    const buttons = Array.from({ length: BUTTON_COUNT }, (_, index) => Object.freeze({ pressed: pad.buttonsDown.has(index) }));
-    const axes = Array.from({ length: AXIS_COUNT }, () => 0);
-    axes[0] = pad.stickX;
-    axes[1] = pad.stickY;
     return Object.freeze({
       connected: true,
       mapping: pad.mapping,
-      buttons: Object.freeze(buttons),
-      axes: Object.freeze(axes),
+      buttons: Object.freeze(pad.buttons.map((button) => Object.freeze({ ...button }))),
+      axes: Object.freeze([...pad.axes]),
     });
   };
 
@@ -76,13 +70,17 @@ export function createFakeGamepads() {
     environment,
     /** A pad appears. `mapping` defaults to 'standard'. */
     connect(options: { mapping?: string } = {}) {
-      const pad: FakePad = { mapping: options.mapping ?? 'standard', buttonsDown: new Set(), stickX: 0, stickY: 0 };
+      const pad: FakePad = {
+        mapping: options.mapping ?? 'standard',
+        buttons: Array.from({ length: BUTTON_COUNT }, () => ({ pressed: false })),
+        axes: [0, 0, 0, 0],
+      };
       const slot = slots.length;
       slots.push(pad);
 
       const setStick = (x: number, y: number): void => {
-        pad.stickX = x;
-        pad.stickY = y;
+        pad.axes[0] = x;
+        pad.axes[1] = y;
       };
 
       return {
@@ -90,7 +88,7 @@ export function createFakeGamepads() {
         hold(input: PadInput): void {
           const index = BUTTON_INDEX[input];
           if (index !== undefined) {
-            pad.buttonsDown.add(index);
+            pad.buttons[index] = { pressed: true };
             return;
           }
           const position = STICK_POSITION[input];
@@ -105,16 +103,23 @@ export function createFakeGamepads() {
         release(input: PadInput): void {
           const index = BUTTON_INDEX[input];
           if (index !== undefined) {
-            pad.buttonsDown.delete(index);
+            pad.buttons[index] = { pressed: false };
             return;
           }
           const position = STICK_POSITION[input];
-          if (position !== undefined && pad.stickX * position[0] + pad.stickY * position[1] > 0) {
+          if (position !== undefined && pad.axes[0] * position[0] + pad.axes[1] * position[1] > 0) {
             setStick(0, 0);
           }
         },
         /** Put the left stick somewhere. Each value runs from -1 to 1, and y is negative upward. */
         stick: setStick,
+        rightStick(x: number, y: number): void {
+          pad.axes[2] = x;
+          pad.axes[3] = y;
+        },
+        pull(trigger: 'left-trigger' | 'right-trigger', value: number, pressed: boolean): void {
+          pad.buttons[BUTTON_INDEX[trigger]!] = { pressed, value };
+        },
         /** The pad is unplugged: its place in the list holds null from now on. */
         disconnect(): void {
           slots[slot] = null;

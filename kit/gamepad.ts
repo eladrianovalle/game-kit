@@ -10,13 +10,35 @@ import type { PadDirection } from './touch';
 export interface PadState {
   readonly connected: boolean;
   readonly mapping: string;
-  readonly buttons: readonly { readonly pressed: boolean }[];
+  readonly buttons: readonly { readonly pressed: boolean; readonly value?: number }[];
   readonly axes: readonly number[];
 }
 
 export interface GamepadEnvironment {
   getGamepads(): readonly (PadState | null)[];
 }
+
+export interface PadAnalog {
+  readonly leftStick: { readonly x: number; readonly y: number };
+  readonly rightStick: { readonly x: number; readonly y: number };
+  readonly leftTrigger: number;
+  readonly rightTrigger: number;
+}
+
+function triggerValue(button: PadState['buttons'][number] | undefined): number {
+  return button?.value ?? Number(button?.pressed === true);
+}
+
+function sampleAnalog({ axes, buttons }: Pick<PadState, 'axes' | 'buttons'>): PadAnalog {
+  return Object.freeze({
+    leftStick: Object.freeze({ x: axes[0] ?? 0, y: axes[1] ?? 0 }),
+    rightStick: Object.freeze({ x: axes[2] ?? 0, y: axes[3] ?? 0 }),
+    leftTrigger: triggerValue(buttons[6]),
+    rightTrigger: triggerValue(buttons[7]),
+  });
+}
+
+const ZERO_ANALOG = sampleAnalog({ axes: [], buttons: [] });
 
 /** How far the stick must go to mean a direction. */
 export const STICK_PRESS = 0.5;
@@ -121,6 +143,8 @@ export interface BoundGamepad {
   status(): 'none' | 'ready' | 'unsupported';
   /** Lets go of everything the pad holds. A later `poll` does nothing. */
   dispose(): void;
+  analog(): PadAnalog;
+  touchedInLastPoll(): boolean;
 }
 
 export function bindGamepad<A extends string>(config: {
@@ -149,6 +173,8 @@ export function bindGamepad<A extends string>(config: {
   const buttonsDownBySlot = new Map<number, Set<number>>();
   let currentStatus: 'none' | 'ready' | 'unsupported' = 'none';
   let disposed = false;
+  let analog = ZERO_ANALOG;
+  let touched = false;
 
   const releaseHolds = (): void => {
     for (const input of inputsDown) {
@@ -173,13 +199,8 @@ export function bindGamepad<A extends string>(config: {
   const isStandard = (pad: PadState | null | undefined): pad is PadState =>
     pad !== null && pad !== undefined && pad.connected && pad.mapping === STANDARD_MAPPING;
 
-  /**
-   * Notes which buttons each standard pad has down, and returns the first pad
-   * other than the active one on which a button went down since the last poll.
-   * A button already down on a pad seen for the first time counts as going down.
-   */
-  const findPadTakingOver = (pads: readonly (PadState | null)[]): number | null => {
-    let takingOver: number | null = null;
+  const findPadWithNewPress = (pads: readonly (PadState | null)[]): number | null => {
+    let pressedSlot: number | null = null;
     // Kept only for the pads that are here now, so a pad that left and comes
     // back in the same place is seen for the first time again.
     const downAtLastPoll = new Map(buttonsDownBySlot);
@@ -200,11 +221,11 @@ export function bindGamepad<A extends string>(config: {
         }
       });
       buttonsDownBySlot.set(slot, downNow);
-      if (aButtonWentDown && slot !== activeSlot && takingOver === null) {
-        takingOver = slot;
+      if (aButtonWentDown && (pressedSlot === null || pressedSlot === activeSlot)) {
+        pressedSlot = slot;
       }
     });
-    return takingOver;
+    return pressedSlot;
   };
 
   const inputsDownOn = (pad: PadState): Set<PadInput> => {
@@ -236,13 +257,15 @@ export function bindGamepad<A extends string>(config: {
 
       // A pad becomes the active one by a button going down, never by its stick
       // alone, so a pad with a drifting stick does nothing.
-      const takingOver = findPadTakingOver(pads);
-      if (takingOver !== null) {
+      const pressedSlot = findPadWithNewPress(pads);
+      touched = pressedSlot !== null;
+      if (pressedSlot !== null && pressedSlot !== activeSlot) {
         releaseHolds();
-        activeSlot = takingOver;
+        activeSlot = pressedSlot;
       }
 
       if (activeSlot === null) {
+        analog = ZERO_ANALOG;
         const aPadIsConnected = pads.some((pad) => pad !== null && pad !== undefined && pad.connected);
         const aPadIsStandard = pads.some(isStandard);
         currentStatus = aPadIsConnected && !aPadIsStandard ? 'unsupported' : 'none';
@@ -250,7 +273,9 @@ export function bindGamepad<A extends string>(config: {
       }
       currentStatus = 'ready';
 
-      const downNow = inputsDownOn(pads[activeSlot]!);
+      const activePad = pads[activeSlot]!;
+      analog = sampleAnalog(activePad);
+      const downNow = inputsDownOn(activePad);
 
       // Releases come first, so a stick thrown from one side to the other lets
       // go of the old direction before it presses the new one.
@@ -280,10 +305,14 @@ export function bindGamepad<A extends string>(config: {
       }
     },
     status: () => currentStatus,
+    analog: () => analog,
+    touchedInLastPoll: () => touched,
     dispose() {
       releaseHolds();
       activeSlot = null;
       currentStatus = 'none';
+      analog = ZERO_ANALOG;
+      touched = false;
       disposed = true;
     },
   };

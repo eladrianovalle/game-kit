@@ -141,3 +141,36 @@ describe('fake gamepads', () => {
     expect(() => fake.environment.getGamepads()).toThrow();
   });
 });
+
+describe('fake analogue inputs', () => {
+  it('writes the right stick to axes 2 and 3 while preserving the left stick', () => {
+    const fake = createFakeGamepads();
+    const controller = fake.connect();
+    controller.stick(-0.2, 0.3);
+    controller.rightStick(0.4, -0.5);
+    expect(fake.environment.getGamepads()[0]!.axes).toEqual([-0.2, 0.3, 0.4, -0.5]);
+  });
+
+  it('writes pressure and pressed only to the pulled trigger until its next hold or release', () => {
+    const fake = createFakeGamepads();
+    const controller = fake.connect();
+    controller.hold('south');
+    const buttons = () => fake.environment.getGamepads()[0]!.buttons;
+    const original = buttons();
+    controller.pull('left-trigger', 0.4, false);
+    const left = buttons();
+    expect(left).toStrictEqual(original.map((button, i) => i === 6 ? { pressed: false, value: 0.4 } : button));
+
+    controller.pull('right-trigger', 0.2, true);
+    const both = buttons();
+    expect(both).toStrictEqual(left.map((button, i) => i === 7 ? { pressed: true, value: 0.2 } : button));
+    expect(Object.isFrozen(both[6])).toBe(true);
+    expect(Object.isFrozen(both[7])).toBe(true);
+
+    controller.hold('left-trigger');
+    controller.release('right-trigger');
+    expect(buttons()[6]).toStrictEqual({ pressed: true });
+    expect(buttons()[7]).toStrictEqual({ pressed: false });
+    expect(both.slice(6, 8)).toStrictEqual([{ pressed: false, value: 0.4 }, { pressed: true, value: 0.2 }]);
+  });
+});
