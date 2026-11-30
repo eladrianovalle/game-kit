@@ -62,7 +62,12 @@ describe('fake gamepads', () => {
       ['north', 3],
       ['left-bumper', 4],
       ['right-bumper', 5],
+      ['left-trigger', 6],
+      ['right-trigger', 7],
+      ['select', 8],
       ['start', 9],
+      ['left-stick-click', 10],
+      ['right-stick-click', 11],
       ['dpad-up', 12],
       ['dpad-down', 13],
       ['dpad-left', 14],
@@ -76,6 +81,17 @@ describe('fake gamepads', () => {
       expect(down).toEqual([index]);
       pad.release(input);
       expect(fake.environment.getGamepads()[0]!.buttons.some((button) => button.pressed)).toBe(false);
+    }
+  });
+
+  it('reports only pressed on held and idle buttons', () => {
+    const fake = createFakeGamepads();
+    const pad = fake.connect();
+    for (const input of ['left-trigger', 'right-trigger', 'select', 'left-stick-click', 'right-stick-click'] as const) {
+      pad.hold(input);
+    }
+    for (const button of fake.environment.getGamepads()[0]!.buttons) {
+      expect(button).toStrictEqual({ pressed: expect.any(Boolean) });
     }
   });
 

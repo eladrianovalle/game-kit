@@ -49,6 +49,33 @@ function setUp(isCapturing: (action: Action) => boolean = () => true) {
 }
 
 describe('gamepad: a button is a press when it goes down, and held until it is let go', () => {
+  const buttons = ['left-trigger', 'right-trigger', 'select', 'left-stick-click', 'right-stick-click'] as const;
+
+  it.each(buttons)('presses once while %s is held and releases when let go', (input) => {
+    const fake = createFakeGamepads();
+    const { actions, log } = createLoggedActions();
+    const pad = bindGamepad({ actions, bindings: { [input]: 'jump' }, environment: fake.environment, isCapturing: () => true });
+    const controller = fake.connect();
+    controller.hold(input);
+    pad.poll();
+    pad.poll();
+    expect(log).toEqual([`press jump pad:${input}`]);
+
+    controller.release(input);
+    pad.poll();
+    expect(log).toEqual([`press jump pad:${input}`, `release jump pad:${input}`]);
+  });
+
+  it('ignores unbound triggers, select and stick clicks on press and release', () => {
+    const { fake, log, pad } = setUp();
+    const controller = fake.connect();
+    for (const input of buttons) controller.hold(input);
+    pad.poll();
+    for (const input of buttons) controller.release(input);
+    pad.poll();
+    expect(log).toEqual([]);
+  });
+
   it('gives pressed for one take and held until released', () => {
     const { fake, actions, pad } = setUp();
     const controller = fake.connect();
@@ -135,7 +162,12 @@ describe('gamepad: a button is a press when it goes down, and held until it is l
       ['north', 3],
       ['left-bumper', 4],
       ['right-bumper', 5],
+      ['left-trigger', 6],
+      ['right-trigger', 7],
+      ['select', 8],
       ['start', 9],
+      ['left-stick-click', 10],
+      ['right-stick-click', 11],
       ['dpad-up', 12],
       ['dpad-down', 13],
       ['dpad-left', 14],
