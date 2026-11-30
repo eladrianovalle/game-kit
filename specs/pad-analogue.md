@@ -77,7 +77,7 @@ their tests. `kit/actions.ts` does not change. No file is added.
 |---|---|---|
 | `game-kit` | `366d0ef` (`main`) | `kit/gamepad.ts`, `kit/bindings.ts`, their tests, `testing/fake-gamepads.ts`. |
 | `cemetery-security` | `dev` `1f22c72`, `main` `94e7299` | No file outside the copied kit names `bindGamepad`, `padBindingsFrom` or the kit's `PadInput`. |
-| `OrkidGarden-Game` | `main` `2e1cd8a` | The same. |
+| `OrkidGarden-Game` | `master` `1d6bff19` (the branch its `kit-bump` workflow targets) | It pins the kit at `web/kit/KIT_SOURCE.json`. No file outside the copied kit names `bindGamepad`, `padBindingsFrom`, `PadInput` or `PadState`. |
 | `into-the-dark-web` | `main` `c0eb1c0` | The same. Its `game/bindings.ts` has its own copy of `PadInput`, with a full `Record<PadInput, string>` of labels; it imports nothing of the kit's pad types. |
 | `the-horror` (JUKAI) | `main` `41b6993` | Its input, player and frame code. It does not use the kit. |
 
@@ -243,8 +243,7 @@ if (pad.touchedInLastPoll() || stickLeftRest(walk, look) || crossedUp(rightTrigg
 }
 moveBy(walk, held.sprint ? SPRINT_SPEED : WALK_SPEED, dt);
 if (inPlay) turnBy(look, LOOK_SPEED, dt);
-cameraReady = rightTrigger >= READY;
-if (crossedUp(rightTrigger, FULL)) requestPhoto();    // at most one per squeeze; see Risks
+// The trigger's depths feed the game's own ready and use rules, alongside its keys and mouse.
 ```
 
 ### What changes for each game
@@ -253,14 +252,15 @@ if (crossedUp(rightTrigger, FULL)) requestPhoto();    // at most one per squeeze
 was read"). For one that did, every input it binds behaves as before: the five new inputs are
 unbound unless named, and an unbound input never reaches the actions. The work `poll` does grows
 by a few array reads per call, which is not a behaviour change. The pin brings the edited files and
-tests, which compile and run in each game's own check.
+tests; the kit runs those tests here, and the three games that already pin the kit run them in
+their own checks.
 
 Three type changes a game could notice, none of which any game hits today:
 
 - `PadInput` has five more members. A game with a full `Record<PadInput, …>` built on the kit's type
   would need five more entries. None has one (Into The Dark's is built on its own copy).
 - `BoundGamepad` has two more methods. A hand-written stand-in for it would need them. None exists.
-- `PadState` buttons gain an optional `value`. Nothing that type-checks today stops.
+- `PadState` buttons gain an optional `value`. Existing `{ pressed }` buttons, including every fake and hand-built pad in the kit's tests, still type-check, and no audited game builds a `PadState` of its own.
 
 Under the README's definition this is **not breaking**. The default that keeps the old behaviour is
 not binding the five new inputs and not calling the two new reads. `CONTRACT.md` does not change.
@@ -343,8 +343,7 @@ request.** The rest were assumed and are open to the same override.
   returns, for no test that needs it.
 - **One trigger with two depths is not a binding.** One pad input gives one action, and
   `padBindingsFrom` throws otherwise. A game whose trigger readies at half pull and uses at full
-  pull leaves that trigger off the pad side of its table, or binds it once to the ready action,
-  derives the depths from `analog()`, and writes that Controls row with its own label.
+  pull leaves that trigger off the pad side of its table, derives the depths from `analog()`, and writes that Controls row with its own label.
 - **The check that no two bindings claim one key in the same context stays in the game.** The kit
   already throws when one table gives one key to two actions. Which tables are live together (play,
   an editor, a debug overlay) is the game's idea; a game's own test merges each context's tables and
@@ -393,7 +392,7 @@ Cut or corrected by the debate:
 2. **How light a pull makes `pressed` true.** The browser decides. A game that binds a trigger as an
    on/off action gets it at whatever pull the browser picks; a game that wants a firm pull reads
    `analog()`.
-3. **A pad is hidden, and inactive, until a button is pressed.** A player who picks up the pad and
+3. **A pad is inactive until a button is pressed.** A player who picks up the pad and
    pushes a stick first sees nothing until a button. Unchanged from today.
 4. **A full pull while the camera is still rising.** In the asking game the photo is refused while
    the phone is too low, and a held full pull gives no second chance. What a quick squeeze from rest
@@ -442,7 +441,7 @@ What gets built: the five `PadInput` members and labels in `kit/bindings.ts`, th
 - [ ] For each of the five inputs, a fake pad holding that button (and no other) presses the action bound to it once, with source `pad:<input>`, and letting go releases it.
 - [ ] The two tests that check each button's place independently of the reader (the hand-built pad in `kit/gamepad.test.ts` and the fake's own test in `testing/fake-gamepads.test.ts`) put the five at buttons 6, 7, 8, 10 and 11, so a reader and a fake that swapped two of them would both fail.
 - [ ] `padLabel` gives `Left trigger`, `Right trigger`, `Select`, `Left stick click` and `Right stick click`, and the full-record list in `kit/bindings.test.ts` names all twenty inputs, so every input still has a label of its own.
-- [ ] A table that binds none of the five logs no press and no release when those five buttons are held and let go.
+- [ ] On a single fake pad with no other bound input down, a table that binds none of the five logs no press and no release when those five buttons are held and let go.
 - [ ] Apart from the three lists above growing by the five, no existing test is edited; `kit/actions.ts` is unchanged; and a fake snapshot's buttons still have exactly the shape `{ pressed }`.
 
 **Out of scope:** raw values and `pull` (unit 2); anything the asking game does.
@@ -455,8 +454,8 @@ What gets built: optional `value` on `PadState` buttons, `PadAnalog`, `analog()`
 **Acceptance criteria:**
 
 - [ ] After a `poll`, `analog()` equals the active fake pad's axes 0 to 3 and button 6 and 7 values exactly, including values a dead zone would remove and a trigger `pull`ed to `0.4` while not pressed; a sample kept from one poll, with the pad then changed (including a hand-built live object changed in place) and polled again, still holds its first numbers and is frozen, stick objects included.
-- [ ] `analog()` is all zero before the first poll, before any button is pressed (including while the stick of a not-yet-active pad is pushed), with only a non-standard pad, when `getGamepads` throws, from the `poll` in which the active pad disconnects, and after `dispose`; with two pads it follows whichever is active.
-- [ ] When the active pad disappears in the same poll that a button goes down on a second pad with its sticks and trigger moved, that poll's actions, `analog()` and `touchedInLastPoll()` all come from the second pad.
+- [ ] `analog()` is all zero before the first poll, before any button is pressed (including while the stick of a not-yet-active pad is pushed), with only a non-standard pad, when `getGamepads` throws, from the `poll` in which the active pad disconnects when no other pad takes over, and after `dispose`; with two pads it follows whichever is active.
+- [ ] When the active pad, holding a bound button, disappears in the same poll that a button goes down on a second pad with its sticks and trigger moved, that poll releases what the first pad held, then presses what is newly down on the second pad; `analog()` gives the second pad's numbers and `touchedInLastPoll()` is true.
 - [ ] A trigger held with `hold`, and any hand-built button with no `value`, reads 1 when pressed and 0 when not; a missing axis or a missing button 6 or 7 reads 0; a bound trigger `pull`ed to 0.9 while not pressed presses nothing, and one `pull`ed to 0.2 while pressed presses its action.
 - [ ] `touchedInLastPoll()` is true on the poll a button goes down on the active pad (including the press that makes it active, a press `isCapturing` refused, and an unbound button), gives the same answer when read twice, is false on the next poll while that button stays down, false when only a stick or a trigger's `value` moves, and false with no pad and after `dispose`.
 - [ ] Calling `analog()` and `touchedInLastPoll()` presses and releases nothing: a scripted run logs the same presses and releases with and without the calls, and `poll()` still returns `undefined`.
