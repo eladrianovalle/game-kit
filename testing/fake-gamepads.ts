@@ -113,10 +113,12 @@ export function createFakeGamepads() {
         },
         /** Put the left stick somewhere. Each value runs from -1 to 1, and y is negative upward. */
         stick: setStick,
+        /** Put the right stick somewhere, the same way. */
         rightStick(x: number, y: number): void {
           pad.axes[2] = x;
           pad.axes[3] = y;
         },
+        /** Set a trigger's `value` and `pressed` apart. A later `hold` or `release` on it drops the `value`. */
         pull(trigger: 'left-trigger' | 'right-trigger', value: number, pressed: boolean): void {
           pad.buttons[BUTTON_INDEX[trigger]!] = { pressed, value };
         },

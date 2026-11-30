@@ -6,7 +6,7 @@ import type { Actions } from './actions';
 import type { PadBindings, PadInput } from './bindings';
 import type { PadDirection } from './touch';
 
-/** What is read of a browser's `Gamepad`. */
+/** What is read of a browser's `Gamepad`. A button's `value` is optional; a real `Gamepad` always has it. */
 export interface PadState {
   readonly connected: boolean;
   readonly mapping: string;
@@ -18,17 +18,24 @@ export interface GamepadEnvironment {
   getGamepads(): readonly (PadState | null)[];
 }
 
+/** What the active pad's sticks and triggers read at the last `poll`, as the browser gave them. */
 export interface PadAnalog {
+  /** Axes 0 and 1. Each runs from -1 to 1; y is negative upward. */
   readonly leftStick: { readonly x: number; readonly y: number };
+  /** Axes 2 and 3, the same way. */
   readonly rightStick: { readonly x: number; readonly y: number };
+  /** Button 6's `value`: 0 let go, 1 pulled all the way. */
   readonly leftTrigger: number;
+  /** Button 7's `value`, the same way. */
   readonly rightTrigger: number;
 }
 
+/** A button with no `value` reads 1 when pressed, else 0; a missing button reads 0. */
 function triggerValue(button: PadState['buttons'][number] | undefined): number {
   return button?.value ?? Number(button?.pressed === true);
 }
 
+/** Copies the six numbers, raw, into a sample frozen all the way down, so a kept sample never changes. */
 function sampleAnalog({ axes, buttons }: Pick<PadState, 'axes' | 'buttons'>): PadAnalog {
   return Object.freeze({
     leftStick: Object.freeze({ x: axes[0] ?? 0, y: axes[1] ?? 0 }),
@@ -143,7 +150,9 @@ export interface BoundGamepad {
   status(): 'none' | 'ready' | 'unsupported';
   /** Lets go of everything the pad holds. A later `poll` does nothing. */
   dispose(): void;
+  /** The active pad's sticks and triggers as of the last `poll`. All zero when no pad is active. */
   analog(): PadAnalog;
+  /** True when, in the last `poll`, a button went down on the active pad. A stick or a trigger's `value` alone does not count. */
   touchedInLastPoll(): boolean;
 }
 
@@ -199,6 +208,12 @@ export function bindGamepad<A extends string>(config: {
   const isStandard = (pad: PadState | null | undefined): pad is PadState =>
     pad !== null && pad !== undefined && pad.connected && pad.mapping === STANDARD_MAPPING;
 
+  /**
+   * Notes which buttons each standard pad has down, and returns a pad on which
+   * a button went down since the last poll: the first one other than the active
+   * pad if there is one, else the active pad, else null. A button already down on
+   * a pad seen for the first time counts as going down.
+   */
   const findPadWithNewPress = (pads: readonly (PadState | null)[]): number | null => {
     let pressedSlot: number | null = null;
     // Kept only for the pads that are here now, so a pad that left and comes
