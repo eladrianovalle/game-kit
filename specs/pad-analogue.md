@@ -146,10 +146,11 @@ export interface BoundGamepad {
 
 How it behaves:
 
-- **One poll, one pad.** The actions, `analog()` and `touchedInLastPoll()` all describe the pad
+- **One poll, one pad.** The presses, `analog()` and `touchedInLastPoll()` all describe the pad
   that is active when `poll` finishes, after any disconnect and any take-over in that poll. If the
-  active pad disappears in the same poll that a button goes down on another, all three come from
-  the new pad.
+  active pad disappears in the same poll that a button goes down on another, that poll first
+  releases what the old pad held (as today), then the presses, the numbers and the touched check
+  all come from the new pad.
 - **Taken in `poll`, read by `analog()`.** `poll` copies the six numbers into a `PadAnalog` frozen
   all the way down (the two stick objects too) and keeps it; `analog()` returns it. A sample a game
   kept never changes, even when the browser hands out one live `Gamepad` object and changes it in
@@ -281,8 +282,8 @@ tool's `--check`.
 |---|---|
 | No pad, or none pressed yet | `analog()` all zero; `touchedInLastPoll()` false; no actions (as today). |
 | Stick moved before any button | Nothing: the pad is not active (as today). |
-| Active pad disconnects | Its holds are released (as today); `analog()` is all zero from that `poll`. |
-| Active pad disconnects as another pad's button goes down, in one poll | The other pad is active; actions, `analog()` and `touchedInLastPoll()` all come from it. |
+| Active pad disconnects, and no other pad takes over in that poll | Its holds are released (as today); `analog()` is all zero from that `poll`. |
+| Active pad disconnects as another pad's button goes down, in one poll | The old pad's holds are released first (as today); the other pad is then active, and the presses, `analog()` and `touchedInLastPoll()` all come from it. |
 | A button goes down on a second pad | It becomes active (as today); that press counts as touched; `analog()` reads it from that `poll`. |
 | Trigger with no pressure | `value` reads 0 or 1; as an on/off input it works like any button. |
 | A button with no `value` | Read as 1 when pressed, else 0. |
@@ -334,10 +335,10 @@ request.** The rest were assumed and are open to the same override.
   already decides which pad is active: a stick drifts, and the kit has no dead zone of its own to
   tell drift from a push. The game adds stick and trigger edges with its own thresholds. Rejected:
   a kit threshold for "the stick moved on purpose", which would put a feel number back in the kit.
-- **One snapshot rule for one poll.** Actions, numbers and the touched check all describe the pad
-  active when `poll` ends. The first depth draft zeroed the numbers whenever the active pad
-  disconnected, which would have disagreed with the actions for a frame when another pad took over
-  in the same poll.
+- **One snapshot rule for one poll.** Presses, numbers and the touched check all describe the pad
+  active when `poll` ends; only the releases of an old pad's holds come before it. The first depth
+  draft zeroed the numbers whenever the active pad disconnected, which would have disagreed with
+  the actions for a frame when another pad took over in the same poll.
 - **The fake keeps its snapshot shape.** Only a trigger set by `pull` carries a `value`. Adding
   `value` to every fake button was proposed and cut: it would change what an existing fake call
   returns, for no test that needs it.
