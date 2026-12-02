@@ -35,13 +35,33 @@ function triggerValue(button: PadState['buttons'][number] | undefined): number {
   return button?.value ?? Number(button?.pressed === true);
 }
 
-/** Copies the six numbers, raw, into a sample frozen all the way down, so a kept sample never changes. */
-function sampleAnalog({ axes, buttons }: Pick<PadState, 'axes' | 'buttons'>): PadAnalog {
+/**
+ * Copies the six numbers, raw, into a sample frozen all the way down, so a kept sample never changes.
+ * When all six match `previous` exactly, returns `previous` instead of making a new one.
+ */
+function sampleAnalog({ axes, buttons }: Pick<PadState, 'axes' | 'buttons'>, previous?: PadAnalog): PadAnalog {
+  const leftX = axes[0] ?? 0;
+  const leftY = axes[1] ?? 0;
+  const rightX = axes[2] ?? 0;
+  const rightY = axes[3] ?? 0;
+  const leftTrigger = triggerValue(buttons[6]);
+  const rightTrigger = triggerValue(buttons[7]);
+  const unchanged =
+    previous !== undefined &&
+    Object.is(previous.leftStick.x, leftX) &&
+    Object.is(previous.leftStick.y, leftY) &&
+    Object.is(previous.rightStick.x, rightX) &&
+    Object.is(previous.rightStick.y, rightY) &&
+    Object.is(previous.leftTrigger, leftTrigger) &&
+    Object.is(previous.rightTrigger, rightTrigger);
+  if (unchanged) {
+    return previous;
+  }
   return Object.freeze({
-    leftStick: Object.freeze({ x: axes[0] ?? 0, y: axes[1] ?? 0 }),
-    rightStick: Object.freeze({ x: axes[2] ?? 0, y: axes[3] ?? 0 }),
-    leftTrigger: triggerValue(buttons[6]),
-    rightTrigger: triggerValue(buttons[7]),
+    leftStick: Object.freeze({ x: leftX, y: leftY }),
+    rightStick: Object.freeze({ x: rightX, y: rightY }),
+    leftTrigger,
+    rightTrigger,
   });
 }
 
@@ -289,7 +309,7 @@ export function bindGamepad<A extends string>(config: {
       currentStatus = 'ready';
 
       const activePad = pads[activeSlot]!;
-      analog = sampleAnalog(activePad);
+      analog = sampleAnalog(activePad, analog);
       const downNow = inputsDownOn(activePad);
 
       // Releases come first, so a stick thrown from one side to the other lets

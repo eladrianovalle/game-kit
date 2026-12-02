@@ -765,6 +765,29 @@ describe('gamepad analogue readings and button activity', () => {
     expect(first).toEqual(expected);
   });
 
+  it('keeps the same frozen sample while all six numbers stay the same, and makes a new one when any changes', () => {
+    const { fake, pad } = setUp();
+    const controller = fake.connect();
+    controller.hold('south');
+    controller.stick(0.2, -0.4);
+    controller.pull('right-trigger', 0.5, false);
+    pad.poll();
+    const first = pad.analog();
+    pad.poll();
+    expect(pad.analog()).toBe(first);
+
+    controller.pull('right-trigger', 0.6, false);
+    pad.poll();
+    const second = pad.analog();
+    expect(second).not.toBe(first);
+    expect(second.rightTrigger).toBe(0.6);
+    expect(first.rightTrigger).toBe(0.5);
+    expect(Object.isFrozen(second)).toBe(true);
+    expect(Object.isFrozen(second.leftStick)).toBe(true);
+    pad.poll();
+    expect(pad.analog()).toBe(second);
+  });
+
   it('reads zero until a button activates a standard pad', () => {
     const { fake, pad } = setUp();
     const expectIdle = () => {
