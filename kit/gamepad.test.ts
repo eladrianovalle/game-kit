@@ -49,6 +49,33 @@ function setUp(isCapturing: (action: Action) => boolean = () => true) {
 }
 
 describe('gamepad: a button is a press when it goes down, and held until it is let go', () => {
+  const buttons = ['left-trigger', 'right-trigger', 'select', 'left-stick-click', 'right-stick-click'] as const;
+
+  it.each(buttons)('presses once while %s is held and releases when let go', (input) => {
+    const fake = createFakeGamepads();
+    const { actions, log } = createLoggedActions();
+    const pad = bindGamepad({ actions, bindings: { [input]: 'jump' }, environment: fake.environment, isCapturing: () => true });
+    const controller = fake.connect();
+    controller.hold(input);
+    pad.poll();
+    pad.poll();
+    expect(log).toEqual([`press jump pad:${input}`]);
+
+    controller.release(input);
+    pad.poll();
+    expect(log).toEqual([`press jump pad:${input}`, `release jump pad:${input}`]);
+  });
+
+  it('ignores unbound triggers, select and stick clicks on press and release', () => {
+    const { fake, log, pad } = setUp();
+    const controller = fake.connect();
+    for (const input of buttons) controller.hold(input);
+    pad.poll();
+    for (const input of buttons) controller.release(input);
+    pad.poll();
+    expect(log).toEqual([]);
+  });
+
   it('gives pressed for one take and held until released', () => {
     const { fake, actions, pad } = setUp();
     const controller = fake.connect();
@@ -135,7 +162,12 @@ describe('gamepad: a button is a press when it goes down, and held until it is l
       ['north', 3],
       ['left-bumper', 4],
       ['right-bumper', 5],
+      ['left-trigger', 6],
+      ['right-trigger', 7],
+      ['select', 8],
       ['start', 9],
+      ['left-stick-click', 10],
+      ['right-stick-click', 11],
       ['dpad-up', 12],
       ['dpad-down', 13],
       ['dpad-left', 14],
@@ -667,5 +699,194 @@ describe('gamepad: nothing on the page', () => {
     for (const word of ['addEventListener', 'setTimeout', 'setInterval', 'requestAnimationFrame']) {
       expect(source.includes(word), word).toBe(false);
     }
+  });
+});
+
+describe('gamepad analogue readings and button activity', () => {
+  const zero = { leftStick: { x: 0, y: 0 }, rightStick: { x: 0, y: 0 }, leftTrigger: 0, rightTrigger: 0 };
+
+  it('keeps the raw numbers and counts physical button presses even when capture refuses them', () => {
+    const { fake, pad, log } = setUp(() => false);
+    const controller = fake.connect();
+    controller.hold('south');
+    controller.stick(0.013, -0.027);
+    controller.rightStick(-0.71, 0.83);
+    controller.pull('left-trigger', 0.4, false);
+    controller.pull('right-trigger', 0.73, false);
+    pad.poll();
+    const expected = { leftStick: { x: 0.013, y: -0.027 }, rightStick: { x: -0.71, y: 0.83 }, leftTrigger: 0.4, rightTrigger: 0.73 };
+    const first = pad.analog();
+    expect(first).toEqual(expected);
+    expect(Object.isFrozen(first)).toBe(true);
+    expect(Object.isFrozen(first.leftStick)).toBe(true);
+    expect(Object.isFrozen(first.rightStick)).toBe(true);
+    expect(pad.touchedInLastPoll()).toBe(true);
+    expect(pad.touchedInLastPoll()).toBe(true);
+    expect(log).toEqual([]);
+
+    pad.poll();
+    expect(pad.touchedInLastPoll()).toBe(false);
+    controller.stick(1, 0);
+    controller.rightStick(0, 0);
+    pad.poll();
+    expect(pad.touchedInLastPoll()).toBe(false);
+    controller.pull('left-trigger', 0.9, false);
+    pad.poll();
+    expect(pad.touchedInLastPoll()).toBe(false);
+    expect(pad.analog().leftTrigger).toBe(0.9);
+    expect(first).toEqual(expected);
+
+    controller.hold('north');
+    pad.poll();
+    expect(pad.touchedInLastPoll()).toBe(true);
+    controller.release('north');
+    pad.poll();
+    expect(pad.touchedInLastPoll()).toBe(false);
+  });
+
+  it('copies a live pad during poll, including buttons without pressure and short arrays', () => {
+    const buttons = Array.from({ length: 8 }, (_, i) => ({ pressed: i === 6 }));
+    const live = { connected: true, mapping: 'standard', axes: [-0.1, 0.2, -0.3, 0.4], buttons };
+    const pad = bindGamepad({ actions: createActions(ACTION_NAMES), bindings: {}, environment: { getGamepads: () => [live] }, isCapturing: () => true });
+    pad.poll();
+    const first = pad.analog();
+    const expected = { leftStick: { x: -0.1, y: 0.2 }, rightStick: { x: -0.3, y: 0.4 }, leftTrigger: 1, rightTrigger: 0 };
+
+    live.axes.splice(0, 4, 0.55);
+    buttons[6]!.pressed = false;
+    buttons[7]!.pressed = true;
+    expect(pad.analog()).toEqual(expected);
+    pad.poll();
+    expect(pad.analog()).toEqual({ ...zero, leftStick: { x: 0.55, y: 0 }, rightTrigger: 1 });
+    buttons.length = 1;
+    live.axes.length = 0;
+    pad.poll();
+    expect(pad.analog()).toEqual(zero);
+    expect(first).toEqual(expected);
+  });
+
+  it('keeps the same frozen sample while all six numbers stay the same, and makes a new one when any changes', () => {
+    const { fake, pad } = setUp();
+    const controller = fake.connect();
+    controller.hold('south');
+    controller.stick(0.2, -0.4);
+    controller.pull('right-trigger', 0.5, false);
+    pad.poll();
+    const first = pad.analog();
+    pad.poll();
+    expect(pad.analog()).toBe(first);
+
+    controller.pull('right-trigger', 0.6, false);
+    pad.poll();
+    const second = pad.analog();
+    expect(second).not.toBe(first);
+    expect(second.rightTrigger).toBe(0.6);
+    expect(first.rightTrigger).toBe(0.5);
+    expect(Object.isFrozen(second)).toBe(true);
+    expect(Object.isFrozen(second.leftStick)).toBe(true);
+    pad.poll();
+    expect(pad.analog()).toBe(second);
+  });
+
+  it('reads zero until a button activates a standard pad', () => {
+    const { fake, pad } = setUp();
+    const expectIdle = () => {
+      expect(pad.analog()).toEqual(zero);
+      expect(pad.touchedInLastPoll()).toBe(false);
+    };
+    expectIdle();
+    pad.poll();
+    expectIdle();
+    const unsupported = fake.connect({ mapping: '' });
+    unsupported.hold('left-trigger');
+    unsupported.rightStick(0.5, 0.6);
+    pad.poll();
+    expectIdle();
+    const standard = fake.connect();
+    standard.stick(-1, 0);
+    standard.pull('right-trigger', 0.7, false);
+    pad.poll();
+    expectIdle();
+  });
+
+  it.each(['disconnect', 'forbid', 'dispose'] as const)('clears both reads on %s', (end) => {
+    const { fake, pad } = setUp();
+    const controller = fake.connect();
+    controller.hold('left-trigger');
+    pad.poll();
+    expect(pad.analog().leftTrigger).toBe(1);
+    expect(pad.touchedInLastPoll()).toBe(true);
+    if (end === 'dispose') {
+      pad.dispose();
+      expect(pad.analog()).toEqual(zero);
+      expect(pad.touchedInLastPoll()).toBe(false);
+      controller.hold('start');
+    } else if (end === 'disconnect') {
+      controller.disconnect();
+    } else {
+      fake.forbid();
+    }
+    pad.poll();
+    expect(pad.analog()).toEqual(zero);
+    expect(pad.touchedInLastPoll()).toBe(false);
+  });
+
+  it.each([false, true])('takes actions, sticks, pressures and activity from the same pad on takeover (old pad disconnected: %s)', (disconnect) => {
+    const { fake, pad, log } = setUp();
+    const first = fake.connect();
+    const second = fake.connect();
+    first.hold('south');
+    first.rightStick(0.3, 0.8);
+    second.stick(0.06, -0.17);
+    second.rightStick(-0.2, 0.73);
+    second.pull('right-trigger', 0.47, false);
+    pad.poll();
+    expect(pad.analog()).toEqual({ ...zero, rightStick: { x: 0.3, y: 0.8 } });
+    if (disconnect) first.disconnect();
+    second.hold('start');
+    pad.poll();
+    expect(log).toEqual(['press jump pad:south', 'release jump pad:south', 'press pause pad:start']);
+    expect(pad.analog()).toEqual({ leftStick: { x: 0.06, y: -0.17 }, rightStick: { x: -0.2, y: 0.73 }, leftTrigger: 0, rightTrigger: 0.47 });
+    expect(pad.touchedInLastPoll()).toBe(true);
+  });
+
+  it('uses pressed for trigger actions independently of pressure', () => {
+    const fake = createFakeGamepads();
+    const { actions, log } = createLoggedActions();
+    const pad = bindGamepad({ actions, bindings: { 'right-trigger': 'jump' }, environment: fake.environment, isCapturing: () => true });
+    const controller = fake.connect();
+    controller.hold('north');
+    controller.pull('right-trigger', 0.9, false);
+    pad.poll();
+    expect(pad.analog().rightTrigger).toBe(0.9);
+    expect(log).toEqual([]);
+    controller.pull('right-trigger', 0.2, true);
+    pad.poll();
+    expect(pad.analog().rightTrigger).toBe(0.2);
+    expect(log).toEqual(['press jump pad:right-trigger']);
+  });
+
+  it('keeps the same action log with or without the two reads', () => {
+    function run(withReads: boolean) {
+      const { fake, pad, log } = setUp();
+      const controller = fake.connect();
+      const poll = () => {
+        expect(pad.poll()).toBeUndefined();
+        if (withReads) {
+          pad.analog();
+          pad.touchedInLastPoll();
+        }
+      };
+      controller.hold('south');
+      poll();
+      controller.rightStick(-0.1, 0.3);
+      poll();
+      controller.release('south');
+      poll();
+      return log;
+    }
+    const withoutReads = run(false);
+    expect(withoutReads).toEqual(['press jump pad:south', 'release jump pad:south']);
+    expect(run(true)).toEqual(withoutReads);
   });
 });

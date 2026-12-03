@@ -3,7 +3,7 @@ feature: The rest of the pad - triggers, stick clicks, select, and raw stick and
 slug: pad-analogue
 ticket: https://github.com/eladrianovalle/game-kit/issues/17
 # status: draft → approved (a human approved it) → shipped (built AND verified)
-status: draft
+status: approved
 # studio_run: the debate this spec came from. It ran in this repo, in a worktree of branch spec/pad-analogue.
 studio_run: .studio/output/tech/run_tech_20261130_155655
 # verification_due: the date the evidence is due (YYYY-MM-DD). Required once this spec is

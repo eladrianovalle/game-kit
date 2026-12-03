@@ -7,6 +7,7 @@ import type { KeyBindings } from './keyboard';
 /** A pad control, named by where it sits on a pad with the browser's `standard` mapping. */
 export type PadInput =
   | 'south' | 'east' | 'west' | 'north' | 'left-bumper' | 'right-bumper' | 'start'
+  | 'left-trigger' | 'right-trigger' | 'select' | 'left-stick-click' | 'right-stick-click'
   | 'dpad-up' | 'dpad-down' | 'dpad-left' | 'dpad-right'
   | 'stick-up' | 'stick-down' | 'stick-left' | 'stick-right';
 
@@ -123,7 +124,12 @@ const PAD_LABELS: Readonly<Record<PadInput, string>> = {
   north: 'Top button',
   'left-bumper': 'Left bumper',
   'right-bumper': 'Right bumper',
+  'left-trigger': 'Left trigger',
+  'right-trigger': 'Right trigger',
+  select: 'Select',
   start: 'Start',
+  'left-stick-click': 'Left stick click',
+  'right-stick-click': 'Right stick click',
   'dpad-up': 'D-pad up',
   'dpad-down': 'D-pad down',
   'dpad-left': 'D-pad left',

@@ -28,7 +28,12 @@ const EVERY_PAD_INPUT: Record<PadInput, true> = {
   north: true,
   'left-bumper': true,
   'right-bumper': true,
+  'left-trigger': true,
+  'right-trigger': true,
+  select: true,
   start: true,
+  'left-stick-click': true,
+  'right-stick-click': true,
   'dpad-up': true,
   'dpad-down': true,
   'dpad-left': true,
@@ -148,6 +153,16 @@ describe('keyLabel', () => {
 });
 
 describe('padLabel', () => {
+  it.each([
+    ['left-trigger', 'Left trigger'],
+    ['right-trigger', 'Right trigger'],
+    ['select', 'Select'],
+    ['left-stick-click', 'Left stick click'],
+    ['right-stick-click', 'Right stick click'],
+  ] as const)('labels %s as %s', (input, label) => {
+    expect(padLabel(input)).toBe(label);
+  });
+
   it.each(PAD_INPUTS)('has a label for %s', (input) => {
     expect(padLabel(input).trim()).not.toBe('');
   });
