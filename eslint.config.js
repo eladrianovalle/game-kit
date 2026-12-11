@@ -1,6 +1,6 @@
 // Zero warnings tolerated: `npm run check` runs eslint with --max-warnings=0.
-// The rules are Into The Dark's, because that game lints its copy of kit/ and
-// testing/ with zero warnings and may not edit the files. If a rule complains
+// The rules are those of a game that lints its copy of kit/ and testing/ with
+// zero warnings and may not edit the files. If a rule complains
 // about a file under kit/ or testing/, the fix is a kit pull request or a
 // change here, never a quiet reformat of an imported file.
 import js from '@eslint/js';

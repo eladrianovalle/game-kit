@@ -21,6 +21,11 @@ shipped_changed:
 
 # The rest of the pad — Architecture Spec
 
+> **Games are not named here.** This repo names no game, so each is called by the order it took up
+> the kit: the first game, the second game, and so on. A repository name or path that carried a
+> game's name is written the same way (`first-game`, `specs/second-game.md`), so those are labels, not
+> the real names.
+
 ## In Plain Language
 
 The kit already lets a game controller press a game's actions: the face buttons, the bumpers,
@@ -76,10 +81,10 @@ their tests. `kit/actions.ts` does not change. No file is added.
 | Repo | Commit | What was read there |
 |---|---|---|
 | `game-kit` | `366d0ef` (`main`) | `kit/gamepad.ts`, `kit/bindings.ts`, their tests, `testing/fake-gamepads.ts`. |
-| `cemetery-security` | `dev` `1f22c72`, `main` `94e7299` | No file outside the copied kit names `bindGamepad`, `padBindingsFrom` or the kit's `PadInput`. |
-| `OrkidGarden-Game` | `master` `1d6bff19` (the branch its `kit-bump` workflow targets) | It pins the kit at `web/kit/KIT_SOURCE.json`. No file outside the copied kit names `bindGamepad`, `padBindingsFrom`, `PadInput` or `PadState`. |
-| `into-the-dark-web` | `main` `c0eb1c0` | The same. Its `game/bindings.ts` has its own copy of `PadInput`, with a full `Record<PadInput, string>` of labels; it imports nothing of the kit's pad types. |
-| `the-horror` (JUKAI) | `main` `41b6993` | Its input, player and frame code. It does not use the kit. |
+| `first-game` | `dev` `1f22c72`, `main` `94e7299` | No file outside the copied kit names `bindGamepad`, `padBindingsFrom` or the kit's `PadInput`. |
+| `third-game` | `master` `1d6bff19` (the branch its `kit-bump` workflow targets) | It pins the kit at `web/kit/KIT_SOURCE.json`. No file outside the copied kit names `bindGamepad`, `padBindingsFrom`, `PadInput` or `PadState`. |
+| `second-game` | `main` `c0eb1c0` | The same. Its `game/bindings.ts` has its own copy of `PadInput`, with a full `Record<PadInput, string>` of labels; it imports nothing of the kit's pad types. |
+| `fourth-game` | `main` `41b6993` | Its input, player and frame code. It does not use the kit. |
 
 ### `kit/bindings.ts`: five more inputs, five more labels
 
@@ -259,7 +264,7 @@ their own checks.
 Three type changes a game could notice, none of which any game hits today:
 
 - `PadInput` has five more members. A game with a full `Record<PadInput, …>` built on the kit's type
-  would need five more entries. None has one (Into The Dark's is built on its own copy).
+  would need five more entries. None has one (the second game's is built on its own copy).
 - `BoundGamepad` has two more methods. A hand-written stand-in for it would need them. None exists.
 - `PadState` buttons gain an optional `value`. Existing `{ pressed }` buttons, including every fake and hand-built pad in the kit's tests, still type-check, and no audited game builds a `PadState` of its own.
 
@@ -267,7 +272,7 @@ Under the README's definition this is **not breaking**. The default that keeps t
 not binding the five new inputs and not calling the two new reads. `CONTRACT.md` does not change.
 `kit/screens.ts` and `kit/page.ts` are not touched, so the `additive` label is not needed.
 
-**The asking game, JUKAI** (eladrianovalle/the-horror#94), does not use the kit yet. Its draft pull
+**The asking game, the fourth to use the kit** (fourth-game#94), does not use the kit yet. Its draft pull
 request adopts it as the README's "How a game adopts the kit" describes, pinned to the kit branch.
 Its own work, none of it in the kit: stick look that does not wait for pointer lock, movement that
 keeps the stick's strength instead of scaling every input to full speed, the trigger depths and
@@ -305,7 +310,7 @@ The three marked *recommended answer taken* were blocking questions the pre-flig
 recommended answer was taken for each; **the owner can override any of them in this spec's pull
 request.** The rest were assumed and are open to the same override.
 
-- **Real-pad evidence before the kit merges.** *(Recommended answer taken.)* JUKAI adopts the kit in
+- **Real-pad evidence before the kit merges.** *(Recommended answer taken.)* The fourth game adopts the kit in
   a draft pull request pinned to the kit branch, and the owner plays it on a real pad, before the kit
   pull request merges. Rejected: merging on Node tests and a pin-only check in another game, and
   feeling it later. Node tests cannot tell whether a stick feels right or whether a trigger reports
@@ -402,14 +407,14 @@ Cut or corrected by the debate:
    way.
 5. **The on/off-trigger fallback layout.** Also the game's design: for example the trigger held to
    raise and another button to take the photo. The owner names it in the asking game's draft.
-6. **JUKAI is a fourth game.** `CLAUDE.md` and the README say three games use the kit. Once JUKAI's
+6. **There is a fourth game.** `CLAUDE.md` and the README say three games use the kit. Once the fourth game's
    pin merges, those lines need a follow-up, outside this spec.
 
 ## Build Plan
 
 Both units are built in `game-kit`, gated by its `npm run check`, and go in **one** kit pull request,
 because one evidence pull request covers both. The kit pull request carries the README's seven
-items. Item 2 links eladrianovalle/the-horror#94. Item 4 links JUKAI's draft pull request, which
+items. Item 2 links fourth-game#94. Item 4 links the fourth game's draft pull request, which
 records the exact kit commit it pins, its own commit, a passing `npm run check` there (type check
 plus the sync tool's `--check`), and the owner's notes from playing it, naming the browser and the
 pad:
