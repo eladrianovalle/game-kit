@@ -21,11 +21,11 @@ and nothing written here names a game (the rule is below). The plan is
   path or line of its code: not code, docs, commit messages, pull request descriptions, reviews or
   comments. Write "a game" or "a game that uses the kit". What belongs to one game (its revision, its
   commands and their output, the file and call that use a change) goes in that game's own pull
-  request, which links here; a link from here to there is a name too. Older text still breaks this:
-  the specs under `specs/`, and three imported files that carry one game's paths (the test titles in
-  `kit/host.test.ts` and `kit/boundaries.test.ts`, the fixture paths in `testing/imports.test.ts`).
-  The three files change only when a kit pull request edits them for another reason; do not fix them
-  in passing.
+  request, which links here; a link from here to there is a name too. The specs under `specs/` call
+  each game by the order it took up the kit ("the first game", `second-game`); keep to that there.
+  Three imported files still carry one game's paths (the test titles in `kit/host.test.ts` and `kit/boundaries.test.ts`, the fixture
+  paths in `testing/imports.test.ts`); they change only when a kit pull request edits them for
+  another reason, so do not fix them in passing.
 - **`npm run check` must pass before any commit is offered for review**: type check, lint with zero
   warnings, tests. Dev dependencies only; `package.json` has no `dependencies` block.
 - **Do not edit the game repos or the site from here.** A change they need is handed to them as an
