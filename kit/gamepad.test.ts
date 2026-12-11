@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createFakeGamepads } from '../testing/fake-gamepads';
 import { createActions, type Actions } from './actions';
 import type { PadBindings } from './bindings';
-import { bindGamepad, stickDirection, STICK_PRESS, STICK_RELEASE, STICK_SWITCH, type GamepadEnvironment, type PadState } from './gamepad';
+import { bindGamepad, createStickSteps, stickDirection, STICK_PRESS, STICK_RELEASE, STICK_SWITCH, type GamepadEnvironment, type PadState } from './gamepad';
 import type { PadDirection } from './touch';
 
 const ACTION_NAMES = ['up', 'left', 'right', 'jump', 'pause'] as const;
@@ -397,6 +397,51 @@ describe('stickDirection', () => {
   it('gives the opposite direction at once for a stick reversed on its own axis', () => {
     expect(stickDirection(-0.8, 0, 'right')).toBe('left');
     expect(stickDirection(0, 0.8, 'up')).toBe('down');
+  });
+});
+
+describe('createStickSteps', () => {
+  /** What `step` returned for each position, in order. */
+  function steps(reader: { step(x: number, y: number): PadDirection | null }, positions: readonly (readonly [number, number])[]): (PadDirection | null)[] {
+    return positions.map(([x, y]) => reader.step(x, y));
+  }
+
+  it('steps once when the stick is pushed, again after the delay, then at every interval', () => {
+    const reader = createStickSteps({ delaySteps: 3, intervalSteps: 2 });
+    const held: [number, number][] = Array.from({ length: 8 }, () => [0.9, 0]);
+    expect(steps(reader, held)).toEqual(['right', null, null, 'right', null, 'right', null, 'right']);
+  });
+
+  it('gives nothing while the stick rests, and reads y as negative upward', () => {
+    const reader = createStickSteps({ delaySteps: 3, intervalSteps: 2 });
+    expect(steps(reader, [[0, 0], [0.2, -0.2], [0, -0.9], [0, 0.9]])).toEqual([null, null, 'up', 'down']);
+  });
+
+  it('steps again at once for the same direction after the stick is let go', () => {
+    const reader = createStickSteps({ delaySteps: 5, intervalSteps: 5 });
+    expect(steps(reader, [[-0.9, 0], [-0.9, 0], [0, 0], [-0.9, 0]])).toEqual(['left', null, null, 'left']);
+  });
+
+  it('keeps one direction for a stick wobbling near a diagonal, so it does not step twice', () => {
+    const reader = createStickSteps({ delaySteps: 5, intervalSteps: 5 });
+    expect(steps(reader, [[0.7, -0.6], [0.6, -0.7], [0.7, -0.6]])).toEqual(['right', null, null]);
+  });
+
+  it('steps at once in the new direction when the stick clearly changes, and waits the full delay again', () => {
+    const reader = createStickSteps({ delaySteps: 2, intervalSteps: 1 });
+    expect(steps(reader, [[0.9, 0], [0, 0.9], [0, 0.9], [0, 0.9]])).toEqual(['right', 'down', null, 'down']);
+  });
+
+  it('keeps two readers apart, so each stick has its own direction', () => {
+    const first = createStickSteps({ delaySteps: 5, intervalSteps: 5 });
+    const second = createStickSteps({ delaySteps: 5, intervalSteps: 5 });
+    expect(first.step(0.9, 0)).toBe('right');
+    expect(second.step(0, 0.9)).toBe('down');
+    expect(first.step(0.9, 0)).toBeNull();
+  });
+
+  it('refuses the tuning numbers createRepeat refuses', () => {
+    expect(() => createStickSteps({ delaySteps: 2, intervalSteps: 0 })).toThrow(RangeError);
   });
 });
 
