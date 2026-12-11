@@ -1,14 +1,11 @@
 # game-kit
 
-The shared kit for ORC PUNK's web games, in its own repo. Three games use it: Cemetery Security
-(`web/kit/KIT_SOURCE.json` on its `dev` branch), Into The Dark (`kit/KIT_SOURCE.json`), and Orkid
-Garden (`web/kit/KIT_SOURCE.json`). None installs it. Each copies the kit's files in at a pinned
-commit and checks the copy by hash in its own `npm run check`. Into The Dark and Orkid Garden (since
-OrkidGarden-Game#182) run the `kit-bump` workflow, which moves that pin to `main` here on its own.
-Cemetery Security moves its pin by hand for now: its workflow file sits only on `dev`, where a
-schedule never fires (as of its `dev` at `1f22c72`, 2026-10-28), which cemetery-security#763
-tracks. Each pin file names the commit a game is on, so check there rather than trusting this
-paragraph. The repo is public: nothing personal or confidential goes in it. The plan is
+The shared kit for ORC PUNK's web games, in its own repo: a generic layer that any of them can
+use. None installs it. Each game copies the kit's files in at a pinned commit and checks the copy by
+hash in its own `npm run check`. Some run the `kit-bump` workflow, which moves that pin to `main`
+here on its own; the others move it by hand. A game's pin file, in that game's repo, names the commit
+it is on. The repo is public and the games may not be: nothing personal or confidential goes in it,
+and nothing written here names a game (the rule is below). The plan is
 `specs/game-kit.md`; `README.md` holds the change flows and what a kit pull request must contain.
 
 ## Rules for this repo
@@ -19,11 +16,16 @@ paragraph. The repo is public: nothing personal or confidential goes in it. The 
 - **A change to `kit/` or `testing/` is a change to every game.** Make it only as a kit pull request
   that carries the seven items in the README. Do not reformat or lint-fix a kit file in passing: if
   lint or `tsc` complains about one and the behaviour is right, change the config.
-- **The kit knows no game.** Nothing under `kit/`, `testing/` or `tools/` imports from outside this
-  repo or names a game. Three imported files still carry Cemetery Security's paths, on purpose: the
-  test titles in `kit/host.test.ts` and `kit/boundaries.test.ts`, and the fixture paths in
-  `testing/imports.test.ts`. They change only when a kit pull request edits those files for another
-  reason; do not fix them in passing.
+- **This repo names no game.** Nothing under `kit/`, `testing/` or `tools/` imports from outside
+  this repo. Nothing written here names a game, its repository, a pull request or issue in it, or a
+  path or line of its code: not code, docs, commit messages, pull request descriptions, reviews or
+  comments. Write "a game" or "a game that uses the kit". What belongs to one game (its revision, its
+  commands and their output, the file and call that use a change) goes in that game's own pull
+  request, which links here; a link from here to there is a name too. Older text still breaks this:
+  the specs under `specs/`, and three imported files that carry one game's paths (the test titles in
+  `kit/host.test.ts` and `kit/boundaries.test.ts`, the fixture paths in `testing/imports.test.ts`).
+  The three files change only when a kit pull request edits them for another reason; do not fix them
+  in passing.
 - **`npm run check` must pass before any commit is offered for review**: type check, lint with zero
   warnings, tests. Dev dependencies only; `package.json` has no `dependencies` block.
 - **Do not edit the game repos or the site from here.** A change they need is handed to them as an
