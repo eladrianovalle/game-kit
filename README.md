@@ -10,7 +10,9 @@ hash of every copied file. The game's own `npm run check` recomputes the hashes 
 file was edited by hand. So the kit is changed in one place, here, and a game changes only through a
 pull request in its own repo. A game with the `kit-bump` workflow runs the latest kit: the workflow
 moves its pin to this repo's `main` after a kit change merges. A game without it moves its pin by
-hand, as below. A game runs the workflow if its repo has `.github/workflows/kit-bump.yml`.
+hand, as below. To tell which a game is, look for `.github/workflows/kit-bump.yml` on its default
+branch and check that the workflow is enabled in its Actions tab. GitHub runs a scheduled workflow
+only from the default branch, so the file on another branch, or a disabled workflow, moves no pin.
 
 The full plan is `specs/game-kit.md`.
 
