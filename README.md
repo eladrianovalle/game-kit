@@ -10,7 +10,9 @@ hash of every copied file. The game's own `npm run check` recomputes the hashes 
 file was edited by hand. So the kit is changed in one place, here, and a game changes only through a
 pull request in its own repo. A game with the `kit-bump` workflow runs the latest kit: the workflow
 moves its pin to this repo's `main` after a kit change merges. A game without it moves its pin by
-hand, as below; `CLAUDE.md` says which games are which.
+hand, as below. To tell which a game is, look for `.github/workflows/kit-bump.yml` on its default
+branch and check that the workflow is enabled in its Actions tab. GitHub runs a scheduled workflow
+only from the default branch, so the file on another branch, or a disabled workflow, moves no pin.
 
 The full plan is `specs/game-kit.md`.
 
@@ -35,8 +37,8 @@ that path.
 
 ## How a game adopts the kit
 
-Run these in the folder that will hold `kit/`, `testing/` and `tools/` (the game's root, or `web/` in
-Cemetery Security and Orkid Garden). `<game-kit>` is the path to a fetched clone of this repo.
+Run these in the folder that will hold `kit/`, `testing/` and `tools/` (the game's root, or the folder
+a game keeps its web build in). `<game-kit>` is the path to a fetched clone of this repo.
 
 1. Write `kit/KIT_SOURCE.json`, with `commit` set to a full commit hash on this repo's `main`:
 
@@ -114,18 +116,23 @@ control is the order the owner merges in.
 Write it for a reader who knows neither game.
 
 1. What changes for a game that uses the kit: behaviour before and after, and which files.
-2. Why: which game needs it, with a link to that game's pull request or issue.
+2. Why: what a game can do with it that it could not before, in words any game would recognise.
 3. Breaking or not. Breaking means a game must edit its own code to adopt, or will behave differently
    without editing anything. If the change is additive, name the default that keeps the old behaviour
    (`scrollTarget` in `kit/screens.ts` is the model).
-4. Evidence: the kit branch commit a game pinned and its `npm run check` result there, for every game
-   the change touches. If the change can be seen or felt, also what was watched in a real browser, and
-   in which game.
-5. Every game: where it uses what changed, by file and quoted call, and what it must do to adopt, or
-   "nothing" with the reason. A renamed or removed kit file is named here: the sync deletes the old
-   copy, so name anything in a game that still imports it.
+4. Evidence: the kit branch commit a game pinned, and that the game's own `npm run check` passed
+   there. If the change can be seen or felt, also what was watched in a real browser.
+5. Every game: what a game that uses what changed must do to adopt, or "nothing" with the reason. A
+   renamed or removed kit file is named here: the sync deletes the old copy, so say what a game that
+   still imports it must change.
 6. Whether `CONTRACT.md` changes. If it does, the site is a party; link the site issue.
 7. The kit tests added or changed, named by the behaviour they hold.
+
+**Name no game.** This repo is public and a game's may not be. The description, and every review or
+comment under it, says "a game" and never names one, links to its repository, or quotes its paths or
+code. What belongs to one game goes in that game's own pull request, which links here: its revision,
+the commands run and their output, and the file and quoted call that use the change. Where each other
+game uses what changed is checked in that game's repo and, if it must act, filed there as an issue.
 
 ## Changing the kit
 
@@ -207,8 +214,8 @@ instead of one per game. When that cannot be done:
 A game's `npm run check` fails with `these files differ from the hashes recorded for <commit>`.
 
 1. Do not sync first. A sync would overwrite the edit.
-2. Save the edit, from the folder that holds `tools/` (`web/` in Cemetery Security and Orkid
-   Garden):
+2. Save the edit, from the folder that holds `tools/` (the game's root, or the folder
+   it keeps its web build in):
    `git diff -- kit testing tools/sync-kit.mjs`. If it was already committed, compare the file with
    `git -C <game-kit> show <pinned commit>:<path>`.
 3. If the edit is wanted, apply it on a branch of this repo and follow (a).
@@ -217,6 +224,5 @@ A game's `npm run check` fails with `these files differ from the hashes recorded
 
 ## Where the kit came from
 
-The first two commits on the import branch copy the kit from `eladrianovalle/cemetery-security`, byte
-for byte. Their messages name the source commits. The earlier history stays in that repo, on branch
-`feat/web-game-kit` and in its pull request #735.
+The first two commits on the import branch copy the kit, byte for byte, from the game it was
+first written in. The earlier history stays in that game's repo.

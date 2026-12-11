@@ -1,7 +1,7 @@
 # The host contract
 
-This replaces the section "The host contract" in `cemetery-security:specs/web-game-kit.md`. Where
-the two differ, this file is right.
+This replaces the section "The host contract" in the spec of the game the kit was first written in.
+Where the two differ, this file is right.
 
 It is what a page that shows a game (the host) and the game promise each other. Games and the site
 read it here; it is never copied into a game.
