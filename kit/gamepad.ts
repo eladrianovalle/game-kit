@@ -4,6 +4,7 @@
 
 import type { Actions } from './actions';
 import type { PadBindings, PadInput } from './bindings';
+import { createRepeat } from './repeat';
 import type { PadDirection } from './touch';
 
 /** What is read of a browser's `Gamepad`. A button's `value` is optional; a real `Gamepad` always has it. */
@@ -161,6 +162,27 @@ export function stickDirection(x: number, y: number, previous: PadDirection | nu
   // The held direction is let go, so the stick is read again as if none were
   // held. A stick thrown straight to the opposite side gives the new direction at once.
   return directionFromRest(x, y);
+}
+
+/**
+ * Reads a stick as steps in one of four directions, the way a held arrow key repeats: one step when
+ * the stick is pushed, another `delaySteps` later, then one every `intervalSteps`. It keeps the
+ * direction between calls, so a stick resting near a diagonal steps one way, and letting go or
+ * changing direction starts over. Either stick from `analog()` can drive a menu or a cursor with it.
+ */
+export function createStickSteps(config: { delaySteps: number; intervalSteps: number }): {
+  /** Call once per clock step with the stick's position, y negative upward. Returns the direction on the steps to act. */
+  step(x: number, y: number): PadDirection | null;
+} {
+  const repeat = createRepeat<PadDirection>(config);
+  let held: PadDirection | null = null;
+
+  return {
+    step(x, y) {
+      held = stickDirection(x, y, held);
+      return repeat.step(held);
+    },
+  };
 }
 
 export interface BoundGamepad {
